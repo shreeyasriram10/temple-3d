@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vimanam — A Living Temple, In 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --granite:#17140F; --granite-2:#241E16; --sandstone:#3E3122; --sandstone-l:#6B5638;
+    --gold:#C9A227; --gold-soft:#E4C86B; --vermillion:#A63D2F; --ivory:#EDE3CB; --ivory-dim:#C9BC9E;
+    --panel-bg:rgba(30,25,18,.82); --glow:0 0 40px rgba(201,162,39,.3);
+  }
+  html.festival{ --vermillion:#D4472D; --gold:#F0C43C; --gold-soft:#FFDE7A; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0806;font-family:'Cormorant Garamond',serif;color:var(--ivory);}
+  #c{position:fixed;inset:0;display:block;}
+  .eyebrow{font-family:'Cinzel',serif;letter-spacing:.32em;text-transform:uppercase;font-size:11px;color:var(--gold);}
+  h1,h2,h3{font-family:'Cinzel Decorative',serif;font-weight:700;margin:0;}
+
+  /* ===== LOADER ===== */
+  #loader{position:fixed;inset:0;z-index:200;background:#0a0806;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity 1s ease, visibility 1s;}
+  #loader.hide{opacity:0;visibility:hidden;pointer-events:none;}
+  .loader-glyph{font-size:44px;color:var(--gold);animation:spin 3.2s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loader p{font-family:'Cinzel';font-size:12px;letter-spacing:.3em;color:var(--gold-soft);}
+
+  /* ===== HEADER ===== */
+  header.top{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:space-between;align-items:center;
+    padding:18px 4vw;background:linear-gradient(180deg, rgba(10,8,6,.75), transparent);pointer-events:none;}
+  header.top *{pointer-events:auto;}
+  .brand b{font-size:20px;color:var(--gold-soft);display:block;}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  .ctl-btn{font-family:'Cinzel';font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px;border-radius:999px;
+    border:1px solid var(--gold);color:var(--ivory);background:rgba(23,20,15,.45);backdrop-filter:blur(8px);
+    cursor:pointer;transition:all .25s ease;white-space:nowrap;}
+  .ctl-btn:hover{background:var(--gold);color:#1a1610;box-shadow:var(--glow);}
+  .ctl-btn.active{background:var(--gold);color:#1a1610;}
+
+  /* ===== CAMERA PRESETS ===== */
+  #presetBar{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:40;display:flex;gap:8px;
+    background:rgba(23,20,15,.55);backdrop-filter:blur(10px);border:1px solid rgba(201,162,39,.4);border-radius:999px;
+    padding:8px;flex-wrap:wrap;justify-content:center;max-width:92vw;}
+  .preset-btn{font-family:'Cinzel';font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;padding:9px 16px;
+    border-radius:999px;border:none;background:transparent;color:var(--ivory-dim);cursor:pointer;transition:all .2s ease;}
+  .preset-btn:hover{color:var(--ivory);}
+  .preset-btn.active{background:var(--gold);color:#1a1610;}
+
+  .hint{position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:35;font-family:'Cinzel';font-size:10px;
+    letter-spacing:.15em;color:var(--ivory-dim);opacity:.75;text-align:center;pointer-events:none;}
+
+  /* ===== HOTSPOTS ===== */
+  .hotspot{position:fixed;z-index:30;width:26px;height:26px;transform:translate(-50%,-50%);cursor:pointer;pointer-events:auto;}
+  .hotspot .ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--gold-soft);opacity:.9;}
+  .hotspot .pulse{position:absolute;inset:0;border-radius:50%;background:var(--gold-soft);opacity:.5;animation:pulse 2.4s ease-in-out infinite;}
+  .hotspot .dot{position:absolute;inset:8px;border-radius:50%;background:var(--gold-soft);}
+  .hotspot .lbl{position:absolute;left:32px;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:'Cinzel';
+    font-size:11px;letter-spacing:.08em;color:var(--ivory);background:rgba(15,12,8,.7);padding:4px 10px;border-radius:4px;
+    border:1px solid rgba(201,162,39,.4);opacity:0;transition:opacity .2s;}
+  .hotspot:hover .lbl{opacity:1;}
+  .hotspot:hover .ring{border-color:#fff;}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:.5;}50%{transform:scale(2.1);opacity:0;}}
+
+  /* ===== PANEL ===== */
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:60;display:none;align-items:center;justify-content:center;padding:20px;}
+  #overlay.show{display:flex;}
+  .panel{max-width:620px;width:100%;max-height:82vh;overflow-y:auto;background:var(--panel-bg);border:1px solid var(--gold);
+    border-radius:6px;padding:34px 36px 30px;position:relative;box-shadow:0 0 0 6px rgba(201,162,39,.08),0 40px 100px rgba(0,0,0,.6);
+    transform:scale(.94) translateY(14px);opacity:0;transition:all .35s cubic-bezier(.2,.8,.2,1);}
+  #overlay.show .panel{transform:scale(1) translateY(0);opacity:1;}
+  .panel::before{content:'';position:absolute;top:10px;left:10px;right:10px;bottom:10px;border:1px solid rgba(201,162,39,.35);border-radius:3px;pointer-events:none;}
+  .panel .close{position:absolute;top:14px;right:16px;font-family:'Cinzel';font-size:20px;color:var(--gold);cursor:pointer;background:none;border:none;}
+  .panel .names{display:flex;gap:16px;margin-bottom:6px;flex-wrap:wrap;}
+  .panel .names span{font-family:'Cinzel';font-size:12px;letter-spacing:.1em;color:var(--gold);}
+  .panel h3{font-size:29px;color:var(--gold-soft);margin-bottom:12px;}
+  .panel p{font-size:18px;line-height:1.6;color:var(--ivory);margin:0 0 14px;}
+  .panel .facts{margin-top:16px;padding-top:16px;border-top:1px solid rgba(201,162,39,.3);}
+  .panel .facts .flabel{font-family:'Cinzel';font-size:11px;letter-spacing:.2em;color:var(--gold);margin-bottom:10px;}
+  .panel .facts ul{margin:0;padding-left:18px;}
+  .panel .facts li{font-size:16px;line-height:1.55;color:var(--ivory-dim);margin-bottom:8px;}
+  .panel .secret{margin-top:14px;font-size:15px;color:var(--vermillion);font-style:italic;}
+
+  @media (max-width:720px){
+    .panel{padding:26px 22px 22px;}
+    #presetBar{gap:4px;padding:6px;}
+    .preset-btn{padding:7px 10px;font-size:9.5px;}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="loader">
+  <div class="loader-glyph">॥</div>
+  <p>ENTERING THE TEMPLE</p>
+</div>
+
+<header class="top">
+  <div class="brand">
+    <b>Vimanam</b>
+    <span class="eyebrow">a living temple, in 3d</span>
+  </div>
+  <div class="controls">
+    <button class="ctl-btn" id="dayToggle">🌙 Night</button>
+    <button class="ctl-btn" id="festToggle">Ordinary Day</button>
+    <button class="ctl-btn" id="secretToggle">Hidden Secrets</button>
+  </div>
+</header>
+
+<div class="hint">DRAG TO ORBIT · SCROLL / PINCH TO ZOOM · CLICK A GLOWING POINT</div>
+
+<div id="presetBar">
+  <button class="preset-btn" data-preset="entrance">Entrance View</button>
+  <button class="preset-btn" data-preset="pillar">Pillar View</button>
+  <button class="preset-btn" data-preset="sanctum">Sanctum View</button>
+  <button class="preset-btn" data-preset="aerial">Aerial View</button>
+  <button class="preset-btn" data-preset="festival">Festival View</button>
+</div>
+
+<div id="hotspotLayer"></div>
+
+<div id="overlay">
+  <div class="panel" id="panel">
+    <button class="close" id="closeBtn">✕</button>
+    <div id="panelContent"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   VIMANAM — 3D TEMPLE SCENE (three.js r128, no addons)
+   ============================================================ */
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const DAY_SKY = 0x9fc7d6, NIGHT_SKY = 0x0b0e1a;
+scene.background = new THREE.Color(NIGHT_SKY);
+scene.fog = new THREE.Fog(NIGHT_SKY, 30, 130);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 400);
+camera.position.set(0,8,-52);
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ---------- LIGHTS ---------- */
+const hemi = new THREE.HemisphereLight(0x40506a, 0x1a1512, 0.55);
+scene.add(hemi);
+
+const moon = new THREE.DirectionalLight(0x9fb3ff, 0.55);
+moon.position.set(-30,40,-10);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1536,1536);
+moon.shadow.camera.left=-60; moon.shadow.camera.right=60;
+moon.shadow.camera.top=60; moon.shadow.camera.bottom=-60;
+moon.shadow.camera.near=1; moon.shadow.camera.far=150;
+scene.add(moon);
+scene.add(moon.target);
+
+const rim = new THREE.DirectionalLight(0xffd9a0, 0.35);
+rim.position.set(20,15,30);
+scene.add(rim);
+
+/* warm point lights near lamps (festival glow) */
+const lampLights = [];
+function addLampLight(x,y,z,intensity=0.9,color=0xffb066){
+  const pl = new THREE.PointLight(color, intensity, 14, 2);
+  pl.position.set(x,y,z);
+  scene.add(pl);
+  lampLights.push(pl);
+  return pl;
+}
+
+/* ---------- MATERIALS ---------- */
+function stoneTexture(base1, base2){
+  const cvs = document.createElement('canvas'); cvs.width=cvs.height=256;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = base1; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<900;i++){
+    ctx.fillStyle = Math.random()>0.5 ? base2 : base1;
+    ctx.globalAlpha = 0.08+Math.random()*0.1;
+    ctx.fillRect(Math.random()*256, Math.random()*256, 2+Math.random()*3, 2+Math.random()*3);
+  }
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+const graniteTex = stoneTexture('#3a352c','#2a2620');
+const sandstoneTex = stoneTexture('#8a6c46','#7a5d3a');
+
+const MAT = {
+  granite: new THREE.MeshStandardMaterial({color:0x5b5142, map:graniteTex, roughness:0.95, metalness:0.04}),
+  sandstone: new THREE.MeshStandardMaterial({color:0xC9A66B, map:sandstoneTex, roughness:0.85, metalness:0.03}),
+  sandstoneDark: new THREE.MeshStandardMaterial({color:0x8a6c46, map:sandstoneTex, roughness:0.85, metalness:0.03}),
+  gold: new THREE.MeshStandardMaterial({color:0xD4AF37, roughness:0.28, metalness:0.85, emissive:0x2a1e05, emissiveIntensity:0.25}),
+  bronze: new THREE.MeshStandardMaterial({color:0x8B5E34, roughness:0.35, metalness:0.75}),
+  marble: new THREE.MeshStandardMaterial({color:0xEDE7DA, roughness:0.2, metalness:0.08}),
+  water: new THREE.MeshStandardMaterial({color:0x264a4a, roughness:0.15, metalness:0.2, transparent:true, opacity:0.88}),
+  flame: new THREE.MeshStandardMaterial({color:0xff8a3d, emissive:0xff6a1a, emissiveIntensity:2.2, roughness:0.4}),
+  dark: new THREE.MeshStandardMaterial({color:0x0c0906, roughness:0.9, emissive:0x1a0f05, emissiveIntensity:0.3}),
+};
+
+/* ---------- GROUND ---------- */
+const groundGeo = new THREE.PlaneGeometry(260,260,1,1);
+const groundTex = stoneTexture('#453b2c','#38301f');
+groundTex.repeat.set(30,30);
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({map:groundTex, roughness:0.95, metalness:0.02}));
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* ---------- HOTSPOT REGISTRY ---------- */
+const HOTSPOTS = []; // {id, pos:THREE.Vector3, label}
+function registerHotspot(id,label,x,y,z){ HOTSPOTS.push({id,label,pos:new THREE.Vector3(x,y,z)}); }
+
+/* ---------- TOWER BUILDER (gopuram / vimana) ---------- */
+function buildTower({tiers, baseW, baseH, taper, x, z, mat}){
+  const g = new THREE.Group();
+  let w = baseW, y = 0;
+  const tierH = baseH/tiers;
+  // plinth
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w+1.2, 1, w+1.2), MAT.sandstoneDark);
+  plinth.position.y = 0.5; plinth.castShadow=plinth.receiveShadow=true;
+  g.add(plinth);
+  y = 1;
+  for(let i=0;i<tiers;i++){
+    const newW = w - taper;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, tierH, w), i%2===0?mat:MAT.sandstoneDark);
+    box.position.y = y + tierH/2;
+    box.scale.x = 1; // taper visually via next tier width, keep box straight for simplicity
+    box.castShadow = true; box.receiveShadow = true;
+    g.add(box);
+    // decorative gold band
+    const band = new THREE.Mesh(new THREE.BoxGeometry(w+0.15, 0.18, w+0.15), MAT.gold);
+    band.position.y = y+tierH;
+    g.add(band);
+    // niche studs
+    const nicheCount = Math.max(2, tiers-i+1);
+    for(let n=0;n<nicheCount;n++){
+      const nx = -w/2 + (w/(nicheCount+1))*(n+1);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.22,8,8), MAT.gold);
+      stud.position.set(nx, y+tierH*0.55, w/2+0.05);
+      g.add(stud);
+    }
+    y += tierH; w = newW;
+  }
+  // kalasam stack
+  const kalasamGroup = new THREE.Group();
+  kalasamGroup.position.y = y;
+  const kBase = new THREE.Mesh(new THREE.CylinderGeometry(w*0.32,w*0.4,0.5,12), MAT.gold);
+  kBase.position.y = 0.25;
+  const kBody = new THREE.Mesh(new THREE.SphereGeometry(w*0.36,14,10), MAT.gold);
+  kBody.position.y = 0.9; kBody.scale.y=1.3;
+  const kTip = new THREE.Mesh(new THREE.ConeGeometry(w*0.12,0.6,10), MAT.gold);
+  kTip.position.y = 1.7;
+  kalasamGroup.add(kBase,kBody,kTip);
+  kalasamGroup.traverse(o=>{if(o.isMesh){o.castShadow=true;}});
+  g.add(kalasamGroup);
+
+  g.position.set(x,0,z);
+  scene.add(g);
+  return {group:g, topY:y+1.9, baseW:baseW};
+}
+
+/* Rajagopuram */
+const gopuram = buildTower({tiers:6, baseW:11, baseH:19, taper:1.3, x:0, z:-30, mat:MAT.sandstone});
+registerHotspot('gopuram','Rajagopuram', 0, 9, -30);
+
+/* Vimana + Garbhagriha (behind mandapam) */
+const vimana = buildTower({tiers:4, baseW:7, baseH:11, taper:1.0, x:0, z:18, mat:MAT.sandstone});
+registerHotspot('vimana','Vimana', 0, 12, 18);
+registerHotspot('kalasam','Kalasam', 0, vimana.topY, 18);
+
+/* Garbhagriha doorway (front face of vimana plinth) */
+(function buildGarbhagriha(){
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.6,3.6,0.4), MAT.dark);
+  door.position.set(0,1.9,18-3.6);
+  scene.add(door);
+  const glowLight = new THREE.PointLight(0xffb066, 1.1, 8, 2);
+  glowLight.position.set(0,2,18-3.5);
+  scene.add(glowLight);
+  lampLights.push(glowLight);
+  registerHotspot('garbhagriha','Garbhagriha', 0, 2, 18-3.6);
+})();
+
+/* ---------- DHWAJA STAMBHA ---------- */
+(function buildDhwaja(){
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.2,9,10), MAT.bronze);
+  pole.position.y = 4.5; pole.castShadow=true;
+  g.add(pole);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.3,10,10), MAT.gold);
+  finial.position.y = 9.1;
+  g.add(finial);
+  const flagGeo = new THREE.PlaneGeometry(2.6,1.4,10,4);
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({color:0xA63D2F, side:THREE.DoubleSide, roughness:0.7}));
+  flag.position.set(1.3,7.6,0);
+  flag.userData.isFlag = true;
+  g.add(flag);
+  g.position.set(0,0,-14);
+  scene.add(g);
+  window.__flag = flag;
+  registerHotspot('dhwaja','Dhwaja Stambha', 0, 6, -14);
+})();
+
+/* ---------- NANDI ---------- */
+(function buildNandi(){
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(3.2,0.4,2), MAT.sandstoneDark);
+  base.position.y=0.2; base.receiveShadow=true; g.add(base);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.1,14,10), MAT.granite);
+  body.scale.set(1.5,0.9,1); body.position.y=1.1; body.castShadow=true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55,12,10), MAT.granite);
+  head.position.set(1.5,1.2,0); head.castShadow=true; g.add(head);
+  const hornGeo = new THREE.ConeGeometry(0.1,0.5,8);
+  [[-0.2,1.6,0.3],[-0.2,1.6,-0.3]].forEach(p=>{
+    const h = new THREE.Mesh(hornGeo, MAT.gold);
+    h.position.set(1.5+p[0],p[1],p[2]);
+    g.add(h);
+  });
+  g.position.set(0,0,-8);
+  scene.add(g);
+  registerHotspot('nandi','Nandi', 0, 1.4, -8);
+})();
+
+/* ---------- MANDAPAM + PILLARS ---------- */
+let pillarHotspotSet=false;
+(function buildMandapam(){
+  const g = new THREE.Group();
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(13,0.6,15), MAT.sandstoneDark);
+  platform.position.y=0.3; platform.receiveShadow=true; g.add(platform);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(13.6,0.7,15.6), MAT.sandstone);
+  roof.position.y=6.2; roof.castShadow=true; roof.receiveShadow=true; g.add(roof);
+
+  const rows=3, cols=4;
+  for(let r=0;r<rows;r++){
+    for(let cidx=0;cidx<cols;cidx++){
+      const px = -5 + cidx*(10/(cols-1));
+      const pz = -6 + r*6;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.5,5.6,12), MAT.sandstone);
+      pillar.position.set(px, 3.2, pz);
+      pillar.castShadow=true; pillar.receiveShadow=true;
+      g.add(pillar);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.1,0.35,1.1), MAT.gold);
+      cap.position.set(px,5.95,pz); g.add(cap);
+      const capBottom = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.3,1.0), MAT.gold);
+      capBottom.position.set(px,0.65,pz); g.add(capBottom);
+      if(r===0 && cidx===0 && !pillarHotspotSet){
+        pillarHotspotSet=true;
+        registerHotspot('pillars','Pillars', px, 3.2, pz);
+      }
+    }
+  }
+  g.position.set(0,0,3);
+  scene.add(g);
+  registerHotspot('mandapam','Mandapam', 0, 6.6, 3);
+
+  /* ceiling medallion (mandala) painted underside of roof */
+  const mCvs = document.createElement('canvas'); mCvs.width=mCvs.height=256;
+  const mctx = mCvs.getContext('2d');
+  mctx.fillStyle='#7a5d3a'; mctx.fillRect(0,0,256,256);
+  mctx.translate(128,128);
+  for(let i=0;i<16;i++){
+    mctx.rotate(Math.PI/8);
+    mctx.fillStyle='#D4AF37';
+    mctx.beginPath(); mctx.ellipse(60,0,34,10,0,0,Math.PI*2); mctx.fill();
+  }
+  mctx.beginPath(); mctx.arc(0,0,20,0,Math.PI*2); mctx.fillStyle='#E4C86B'; mctx.fill();
+  const mandalaTex = new THREE.CanvasTexture(mCvs);
+  const medallion = new THREE.Mesh(new THREE.CircleGeometry(2.4,32), new THREE.MeshStandardMaterial({map:mandalaTex, roughness:0.6, metalness:0.2}));
+  medallion.rotation.x = Math.PI/2;
+  medallion.position.set(2,5.85,5);
+  scene.add(medallion);
+  registerHotspot('ceiling','Ceiling Carving', 2, 5.85, 5);
+})();
+
+/* ---------- TEMPLE BELL ---------- */
+let bellMesh;
+(function buildBell(){
+  const g = new THREE.Group();
+  const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3.2,8), MAT.sandstoneDark);
+  post1.position.set(-1,1.6,0); g.add(post1);
+  const post2 = post1.clone(); post2.position.set(1,1.6,0); g.add(post2);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.4,0.2,0.2), MAT.sandstoneDark);
+  beam.position.set(0,3.2,0); g.add(beam);
+  const bellGroup = new THREE.Group();
+  bellGroup.position.set(0,3.1,0);
+  const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.6,0.9,16,1,true), MAT.bronze);
+  bellBody.position.y=-0.6;
+  const bellCap = new THREE.Mesh(new THREE.SphereGeometry(0.2,10,10), MAT.bronze);
+  bellCap.position.y=-0.1;
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.09,8,8), MAT.gold);
+  clapper.position.y=-1.05;
+  bellGroup.add(bellBody, bellCap, clapper);
+  bellGroup.traverse(o=>{if(o.isMesh){o.castShadow=true;}});
+  g.add(bellGroup);
+  g.position.set(4,0,-2);
+  scene.add(g);
+  window.__bell = bellGroup;
+  registerHotspot('bell','Temple Bell', 4, 4.9, -2);
+})();
+
+/* ---------- DEEPAM LAMPS ---------- */
+function buildDeepam(x,z,scale=1){
+  const g = new THREE.Group();
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.1,1.6,8), MAT.bronze);
+  stand.position.y=0.8; g.add(stand);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.18,0.18,12), MAT.gold);
+  bowl.position.y=1.62; g.add(bowl);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1,0.32,8), MAT.flame);
+  flame.position.y=1.85; flame.userData.isFlame=true;
+  g.add(flame);
+  g.scale.setScalar(scale);
+  g.position.set(x,0,z);
+  scene.add(g);
+  const pl = addLampLight(x, 1.9*scale, z, 0.7, 0xffb066);
+  return {group:g, flame, light:pl};
+}
+const deepamMain = buildDeepam(-10,-18,1.4);
+registerHotspot('deepam','Deepam', -10, 1.9, -18);
+const deepamsAmbient = [];
+[[-6,-24],[6,-24],[-6,6],[6,6],[10,-30],[-10,-30]].forEach(p=>{
+  deepamsAmbient.push(buildDeepam(p[0],p[1],0.8));
+});
+
+/* ---------- TEMPLE TANK ---------- */
+(function buildTank(){
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(new THREE.BoxGeometry(10,0.8,7), MAT.sandstoneDark);
+  outer.position.y=-0.2; g.add(outer);
+  const step1 = new THREE.Mesh(new THREE.BoxGeometry(9,0.3,6), MAT.marble);
+  step1.position.y=0.05; g.add(step1);
+  const water = new THREE.Mesh(new THREE.BoxGeometry(8,0.12,5), MAT.water);
+  water.position.y=0.15; g.add(water);
+  window.__water = water;
+  g.position.set(-16,0,-22);
+  scene.add(g);
+  registerHotspot('tank','Temple Tank', -16, 0.4, -22);
+})();
+
+/* ---------- LIGHT SHAFTS (fake volumetric light through gopuram) ---------- */
+const shafts = new THREE.Group();
+for(let i=0;i<4;i++){
+  const shaftGeo = new THREE.PlaneGeometry(3,30,1,1);
+  const shaftMat = new THREE.MeshBasicMaterial({color:0xffe6a8, transparent:true, opacity:0.05, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, depthWrite:false});
+  const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+  shaft.position.set(-4+i*2.6, 14, -29);
+  shaft.rotation.x = Math.PI/2.6;
+  shaft.rotation.z = 0.15;
+  shafts.add(shaft);
+}
+scene.add(shafts);
+
+/* ---------- PARTICLES: PETALS ---------- */
+const PETAL_COUNT = 160;
+const petalGeo = new THREE.BufferGeometry();
+const petalPos = new Float32Array(PETAL_COUNT*3);
+const petalSpeed = new Float32Array(PETAL_COUNT);
+for(let i=0;i<PETAL_COUNT;i++){
+  petalPos[i*3] = (Math.random()-0.5)*70;
+  petalPos[i*3+1] = Math.random()*30;
+  petalPos[i*3+2] = -35+Math.random()*55;
+  petalSpeed[i] = 0.02+Math.random()*0.04;
+}
+petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos,3));
+const petalMat = new THREE.PointsMaterial({color:0xA63D2F, size:0.28, transparent:true, opacity:0.85, sizeAttenuation:true});
+const petals = new THREE.Points(petalGeo, petalMat);
+scene.add(petals);
+
+/* ---------- PARTICLES: INCENSE SMOKE ---------- */
+const SMOKE_COUNT = 90;
+const smokeGeo = new THREE.BufferGeometry();
+const smokePos = new Float32Array(SMOKE_COUNT*3);
+const smokeSpeed = new Float32Array(SMOKE_COUNT);
+const smokeSources = [[-10,-18],[4,-2],[0,18-3.6]];
+for(let i=0;i<SMOKE_COUNT;i++){
+  const s = smokeSources[i%smokeSources.length];
+  smokePos[i*3] = s[0]+(Math.random()-0.5)*0.6;
+  smokePos[i*3+1] = Math.random()*3;
+  smokePos[i*3+2] = s[1]+(Math.random()-0.5)*0.6;
+  smokeSpeed[i] = 0.01+Math.random()*0.02;
+}
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos,3));
+const smokeMat = new THREE.PointsMaterial({color:0xC9BC9E, size:0.5, transparent:true, opacity:0.18, sizeAttenuation:true, blending:THREE.AdditiveBlending, depthWrite:false});
+const smoke = new THREE.Points(smokeGeo, smokeMat);
+scene.add(smoke);
+
+/* ---------- STARS (night) ---------- */
+const STAR_COUNT = 300;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(STAR_COUNT*3);
+for(let i=0;i<STAR_COUNT;i++){
+  const r = 140;
+  const theta = Math.random()*Math.PI*2, phi = Math.random()*Math.PI*0.5;
+  starPos[i*3] = r*Math.sin(phi)*Math.cos(theta);
+  starPos[i*3+1] = 20+r*Math.cos(phi)*0.5;
+  starPos[i*3+2] = r*Math.sin(phi)*Math.sin(theta);
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos,3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({color:0xffffff,size:0.6,transparent:true,opacity:0.8}));
+scene.add(stars);
+
+/* ============================================================
+   CUSTOM ORBIT CONTROLS (no addon dependency)
+   ============================================================ */
+class SimpleOrbitControls{
+  constructor(camera, dom){
+    this.camera=camera; this.dom=dom;
+    this.target=new THREE.Vector3(0,8,-25);
+    this.spherical=new THREE.Spherical();
+    this.minRadius=6; this.maxRadius=110;
+    this.minPhi=0.15; this.maxPhi=Math.PI-0.2;
+    this.rotateSpeed=0.006; this.zoomSpeed=1;
+    this.dragging=false; this.prev={x:0,y:0};
+    this._syncFromCamera();
+    this._bind();
+  }
+  _syncFromCamera(){
+    const off = new THREE.Vector3().subVectors(this.camera.position,this.target);
+    this.spherical.setFromVector3(off);
+  }
+  _apply(){
+    const off = new THREE.Vector3().setFromSpherical(this.spherical);
+    this.camera.position.copy(this.target).add(off);
+    this.camera.lookAt(this.target);
+  }
+  _bind(){
+    const dom=this.dom;
+    dom.addEventListener('pointerdown', e=>{ this.dragging=true; this.prev.x=e.clientX; this.prev.y=e.clientY; });
+    window.addEventListener('pointerup', ()=> this.dragging=false);
+    window.addEventListener('pointermove', e=>{
+      if(!this.dragging) return;
+      const dx=e.clientX-this.prev.x, dy=e.clientY-this.prev.y;
+      this.prev.x=e.clientX; this.prev.y=e.clientY;
+      this.spherical.theta -= dx*this.rotateSpeed;
+      this.spherical.phi -= dy*this.rotateSpeed;
+      this.spherical.phi = Math.max(this.minPhi, Math.min(this.maxPhi, this.spherical.phi));
+      this._apply();
+    });
+    dom.addEventListener('wheel', e=>{
+      e.preventDefault();
+      this.spherical.radius += e.deltaY*0.02*this.zoomSpeed;
+      this.spherical.radius = Math.max(this.minRadius, Math.min(this.maxRadius, this.spherical.radius));
+      this._apply();
+    }, {passive:false});
+    let pinchDist=null;
+    dom.addEventListener('touchmove', e=>{
+      if(e.touches.length===2){
+        const dx=e.touches[0].clientX-e.touches[1].clientX;
+        const dy=e.touches[0].clientY-e.touches[1].clientY;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(pinchDist!=null){
+          this.spherical.radius += (pinchDist-dist)*0.05;
+          this.spherical.radius = Math.max(this.minRadius, Math.min(this.maxRadius, this.spherical.radius));
+          this._apply();
+        }
+        pinchDist=dist; e.preventDefault();
+      } else if(e.touches.length===1){
+        const t=e.touches[0];
+        const dx=t.clientX-this.prev.x, dy=t.clientY-this.prev.y;
+        this.prev.x=t.clientX; this.prev.y=t.clientY;
+        this.spherical.theta -= dx*this.rotateSpeed;
+        this.spherical.phi -= dy*this.rotateSpeed;
+        this.spherical.phi = Math.max(this.minPhi, Math.min(this.maxPhi, this.spherical.phi));
+        this._apply();
+      }
+    }, {passive:false});
+    dom.addEventListener('touchstart', e=>{
+      if(e.touches.length===1){ this.prev.x=e.touches[0].clientX; this.prev.y=e.touches[0].clientY; }
+      pinchDist=null;
+    });
+  }
+}
+const controls = new SimpleOrbitControls(camera, canvas);
+controls._apply();
+
+/* ---------- CAMERA FLY-TO ---------- */
+let flying=false;
+function flyTo(pos,target,duration=1500){
+  flying=true;
+  const startPos=camera.position.clone();
+  const startTarget=controls.target.clone();
+  const t0=performance.now();
+  function step(now){
+    const t=Math.min(1,(now-t0)/duration);
+    const e = t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+    camera.position.lerpVectors(startPos,pos,e);
+    controls.target.lerpVectors(startTarget,target,e);
+    camera.lookAt(controls.target);
+    if(t<1) requestAnimationFrame(step);
+    else { controls._syncFromCamera(); flying=false; }
+  }
+  requestAnimationFrame(step);
+}
+
+const PRESETS = {
+  entrance: {pos:[0,6,-46], target:[0,10,-28]},
+  pillar:   {pos:[-3,3.4,0], target:[-5,3.2,4]},
+  sanctum:  {pos:[0,4.2,9], target:[0,6,17]},
+  aerial:   {pos:[0,58,-6], target:[0,0,-6]},
+  festival: {pos:[-24,10,-16], target:[-8,5,-20]},
+};
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const p = PRESETS[btn.dataset.preset];
+    flyTo(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target));
+    if(btn.dataset.preset==='festival' && !document.documentElement.classList.contains('festival')){
+      document.getElementById('festToggle').click();
+    }
+  });
+});
+
+/* ---------- HOTSPOT DOM LAYER ---------- */
+const hotspotLayer = document.getElementById('hotspotLayer');
+const hotspotEls = {};
+HOTSPOTS.forEach(h=>{
+  const div = document.createElement('div');
+  div.className='hotspot';
+  div.innerHTML = `<div class="pulse"></div><div class="ring"></div><div class="dot"></div><div class="lbl">${h.label}</div>`;
+  div.addEventListener('click', ()=>openPanel(h.id));
+  hotspotLayer.appendChild(div);
+  hotspotEls[h.id]=div;
+});
+function updateHotspots(){
+  const vp = new THREE.Vector3();
+  HOTSPOTS.forEach(h=>{
+    vp.copy(h.pos).project(camera);
+    const el = hotspotEls[h.id];
+    const inFront = vp.z < 1;
+    if(!inFront){ el.style.display='none'; return; }
+    el.style.display='block';
+    const x = (vp.x*0.5+0.5)*window.innerWidth;
+    const y = (-vp.y*0.5+0.5)*window.innerHeight;
+    el.style.left = x+'px';
+    el.style.top = y+'px';
+  });
+}
+
+/* ============================================================
+   CONTENT
+   ============================================================ */
+const CONTENT = {
+  gopuram:{names:['ராஜகோபுரம் · Rājagōpuram','"Royal Gateway Tower"'],title:'The Rajagopuram',
+    body:["The gopuram is the first thing a devotee sees — a tiered, pyramidal gateway tower marking the boundary between the ordinary world and sacred ground. Each tier narrows as it rises, capped by a row of pot-shaped kalasam finials.",
+      "In Chola and Pandya-period temples, gopurams grew taller and more ornate over centuries, eventually overshadowing the sanctum tower behind them — a shift historians still debate the reasons for."],
+    facts:["Every tier was historically covered in painted stucco sculpture, teaching scripture to those who couldn't read.",
+      "The tapering profile lowers the structure's center of gravity, helping it survive centuries of monsoon and seismic stress.",
+      "At some temples (Madurai) the gopuram is taller and more famous than the vimana over the sanctum itself."],
+    secret:"Hidden detail: tier heights often shrink by a near-consistent ratio going up — an intuitive, centuries-old use of proportional geometry."},
+  vimana:{names:['விமானம் · Vimāna','Sanctum Tower'],title:'The Vimana',
+    body:["The vimana rises directly above the sanctum, marking the temple's true spiritual center — as opposed to the gopuram, which is a public, ceremonial gateway.",
+      "In the earliest structural Dravidian temples, the vimana was the tallest element on site. Only later did the gopuram grow to overtake it in scale."],
+    facts:["The vimana's footprint mirrors the sanctum directly below it, keeping the whole structure on one continuous vertical axis.",
+      "Its height and ornamentation traditionally signaled the deity's importance, not the temple's public grandeur.",
+      "Some of the oldest surviving examples (Pallava-era) are carved from single rock outcrops rather than built stone by stone."],
+    secret:null},
+  mandapam:{names:['மண்டபம் · Maṇḍapam','Pillared Hall'],title:'The Mandapam',
+    body:["The mandapam is a large pillared hall between the gateway and the sanctum — where the community actually happens: weddings, dance recitals, festival gatherings, and devotees waiting for darshan.",
+      "Grander temples chain several mandapams in sequence, each slightly more restricted than the last, thinning the crowd as it nears the sanctum."],
+    facts:["Some mandapams (Thousand Pillar Hall, Madurai) are literally named for their pillar count.",
+      "Open sides let air move freely through the hall, a passive cooling strategy suited to the tropical climate.",
+      "Ceilings above mandapams are often the most densely carved surface in the whole temple."],
+    secret:null},
+  pillars:{names:['தூண் · Sthambha','Temple Pillar'],title:'The Carved Pillar',
+    body:["No two pillars in a great Dravidian hall are identical. Sculptors carved each with a different deity, rider, or mythical beast (yali), turning structural necessity into a gallery.",
+      "Pillar proportions follow ratios described in ancient shilpa shastra texts, balancing load-bearing needs against visual rhythm."],
+    facts:["Some pillared halls contain 'musical pillars', carved thin enough to ring different notes when tapped.",
+      "A single monolithic pillar could take a sculptor months, working outward from a rough-cut block.",
+      "The square base, octagonal mid-section, and circular capital echo earth, transition, and heaven — a shape-language repeated across the temple."],
+    secret:"Hidden detail: musical pillars work because thinner, uneven cross-sections vibrate at different frequencies — the same principle behind a xylophone."},
+  garbhagriha:{names:['கருவறை · Garbhagṛha','"Womb Chamber"'],title:'The Garbhagriha',
+    body:["The garbhagriha is the small, dark sanctum chamber housing the main deity — deliberately unlit and windowless, so nothing distracts from the single point of focus inside.",
+      "Only initiated priests may enter the innermost chamber in most living temples; everyone else receives darshan from the threshold."],
+    facts:["The darkness is intentional: it turns attention inward, the opposite job of the brightly ornamented gateway outside.",
+      "It's usually the smallest room in the entire complex, despite sitting beneath the most elaborate tower.",
+      "Its exact position anchors the whole temple's axis — everything else is placed relative to it."],
+    secret:null},
+  dhwaja:{names:['த்வஜஸ்தம்பம் · Dhvaja Stambha','Flagstaff'],title:'The Dhwaja Stambha',
+    body:["The flagstaff stands on the axis between the gateway and the sanctum, flying a flag that signals the deity's active presence during festivals.",
+      "Devotees traditionally pause here, since it's the first point from which the sanctum becomes visible in a direct sightline."],
+    facts:["The staff is often clad in copper or gold-plated sheeting near its base.",
+      "Its placement is rarely accidental — it sits precisely on the gopuram–sanctum axis.",
+      "During major festivals, flag-hoisting (kodiyetram) formally opens the celebration."],
+    secret:"Hidden detail: standing directly behind the flagstaff often gives the single best sightline to the sanctum in the whole complex."},
+  nandi:{names:['நந்தி · Nandi',"Shiva's Vehicle"],title:'Nandi, the Bull',
+    body:["In Shiva temples, Nandi always faces the sanctum directly — a posture of permanent, undistracted attention devotees are implicitly invited to imitate.",
+      "Nandi represents devotion, strength, and dharma, typically carved from a single block of stone on his own small pavilion."],
+    facts:["Nandi's gaze is often aligned to line up exactly with the sanctum's central deity.",
+      "Some of the largest monolithic Nandi statues in South India are carved without a single join.",
+      "He's positioned directly in front of the sanctum on the main axis, not off to one side."],
+    secret:null},
+  bell:{names:['மணி · Ghanṭā','Temple Bell'],title:'The Temple Bell',
+    body:["The bell is rung on entering and during rituals — a sound meant to gather a wandering mind before worship begins.",
+      "Bronze bells are cast using the same metallurgical traditions used for processional idols, tuned by ear over generations."],
+    facts:["Traditional bell alloys (often panchaloha, a five-metal blend) were chosen for the clarity and sustain of their tone.",
+      "The sound is said to help clear the mind of the 'ten kinds of noise' — a metaphor for mental distraction.",
+      "Bell size and pitch generally scale with the size of the hall it hangs in."],
+    secret:null},
+  deepam:{names:['தீபம் · Dīpam','Oil Lamp'],title:'The Deepam',
+    body:["The oil lamp is one of the oldest ritual objects in the temple — a flame representing knowledge overcoming ignorance, lit daily at dusk during Deepa Aradhana.",
+      "Rows of lamps are lit along walls and tanks during festivals, turning the courtyard into a field of moving light."],
+    facts:["Some ceremonial lamps carry five wicks, echoing the five classical elements (Pancha Bhoota).",
+      "The oil is traditionally sesame or ghee, chosen for a steady, low-smoke flame.",
+      "Lamp-lighting at dusk marks the same shift in attention that the bell marks at the gate."],
+    secret:null},
+  kalasam:{names:['கலசம் · Kalaśam','Pot Finial'],title:'The Kalasam',
+    body:["A kalasam is the pot-shaped finial crowning a tower's summit, considered in temple cosmology a point where cosmic energy channels into the structure below.",
+      "It's ritually consecrated at installation and periodically renewed during Kumbabhishekam, a ceremony some temples repeat roughly every twelve years."],
+    facts:["Kumbabhishekam literally means 'anointing of the pot' — the kalasam is central to the ritual.",
+      "Traditionally cast in copper or gilded metal, sometimes filled with consecrated materials during installation.",
+      "Every major tower — gopuram and vimana alike — carries its own kalasam."],
+    secret:null},
+  tank:{names:['தீர்த்தம் · Tīrtham','Temple Tank'],title:'The Temple Tank',
+    body:["The stepped tank served practical and ritual purposes at once: water for purification before entering the temple, and a community reservoir during dry months.",
+      "Terraced steps were graded to stay usable as water levels rose and fell with the seasons — elegant, low-tech hydraulic engineering."],
+    facts:["Tanks were often engineered to capture monsoon runoff, feeding a broader local water-management system.",
+      "Reflections of the gopuram in the water at dawn are a deliberate part of many temples' visual design.",
+      "Some tanks host their own festivals, with the deity taken out on a decorated raft."],
+    secret:null},
+  ceiling:{names:['உட்கூரை · Ceiling Mandala'],title:'The Ceiling Carving',
+    body:["Look up in a mandapam and you'll often find the most intricate carving in the entire temple — mythological scenes, dance postures, or geometric mandalas radiating from a central point.",
+      "These ceiling mandalas frequently echo the vastu-purusha mandala, a grid believed to underlie the layout of the temple as a whole."],
+    facts:["Many ceiling carvings depict karanas — codified dance postures from the ancient Natya Shastra treatise.",
+      "The radiating composition is meant to be read by someone standing directly beneath it, looking straight up.",
+      "Sitting above eye level, these carvings are often the best preserved in the temple — out of reach of centuries of touching hands."],
+    secret:"Hidden detail: some ceilings are proportioned so the central medallion sits exactly above the main image in the sanctum below, continuing the same vertical axis running through the whole temple."}
+};
+
+const overlay=document.getElementById('overlay');
+const panelContent=document.getElementById('panelContent');
+function openPanel(id){
+  const c=CONTENT[id]; if(!c) return;
+  panelContent.innerHTML = `
+    <div class="names">${c.names.map(n=>`<span>${n}</span>`).join('')}</div>
+    <h3>${c.title}</h3>
+    ${c.body.map(p=>`<p>${p}</p>`).join('')}
+    <div class="facts"><div class="flabel">Quick Facts</div><ul>${c.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>
+    ${(c.secret && document.body.classList.contains('secrets')) ? `<div class="secret">${c.secret}</div>`:''}
+  `;
+  overlay.classList.add('show');
+  if(id==='bell') ringBell();
+  if(id==='deepam') flickerLamp(deepamMain);
+}
+document.getElementById('closeBtn').onclick=()=>overlay.classList.remove('show');
+overlay.addEventListener('click', e=>{ if(e.target===overlay) overlay.classList.remove('show'); });
+
+function ringBell(){
+  if(!window.__bell) return;
+  const bell=window.__bell;
+  const start=performance.now();
+  function swing(now){
+    const t=(now-start)/1400;
+    if(t>1){ bell.rotation.z=0; return; }
+    bell.rotation.z = Math.sin(t*Math.PI*3)*0.25*(1-t);
+    requestAnimationFrame(swing);
+  }
+  swing(performance.now());
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type='sine'; o.frequency.value=480;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.16, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+1.7);
+    o.start(); o.stop(ctx.currentTime+1.7);
+  }catch(e){}
+}
+function flickerLamp(d){
+  if(!d||!d.light) return;
+  const base=d.light.intensity;
+  let i=0;
+  const iv=setInterval(()=>{
+    d.light.intensity = base*(0.6+Math.random()*0.8);
+    i++; if(i>16){clearInterval(iv); d.light.intensity=base;}
+  },60);
+}
+
+/* ---------- TOGGLES ---------- */
+let isDay=false;
+document.getElementById('dayToggle').onclick=(e)=>{
+  isDay=!isDay;
+  e.target.textContent = isDay ? '☀️ Day' : '🌙 Night';
+  scene.background = new THREE.Color(isDay?DAY_SKY:NIGHT_SKY);
+  scene.fog.color = new THREE.Color(isDay?DAY_SKY:NIGHT_SKY);
+  moon.intensity = isDay?1.15:0.55;
+  moon.color.set(isDay?0xfff2d6:0x9fb3ff);
+  hemi.intensity = isDay?0.85:0.55;
+  stars.material.opacity = isDay?0:0.8;
+  renderer.toneMappingExposure = isDay?1.15:1.0;
+};
+document.getElementById('festToggle').onclick=(e)=>{
+  document.documentElement.classList.toggle('festival');
+  const on=document.documentElement.classList.contains('festival');
+  e.target.textContent = on?'🎉 Festival':'Ordinary Day';
+  e.target.classList.toggle('active',on);
+  rim.intensity = on?0.9:0.35;
+  rim.color.set(on?0xffb066:0xffd9a0);
+  lampLights.forEach(l=> l.intensity = on ? l.intensity*1.0+0.6 : Math.max(0.6,l.intensity-0.6));
+  petalMat.opacity = on?0.95:0.85;
+};
+document.getElementById('secretToggle').onclick=(e)=>{
+  document.body.classList.toggle('secrets');
+  e.target.classList.toggle('active', document.body.classList.contains('secrets'));
+};
+
+/* ============================================================
+   RENDER LOOP
+   ============================================================ */
+const clock = new THREE.Clock();
+let firstFrame=true;
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // flag wave
+  if(window.__flag){
+    const pos = window.__flag.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const ux = pos.getX(i);
+      const wave = Math.sin(t*3 + ux*1.5)*0.12*Math.max(0,ux);
+      pos.setZ(i, wave);
+    }
+    pos.needsUpdate = true;
+  }
+
+  // water shimmer
+  if(window.__water){ window.__water.position.y = 0.15 + Math.sin(t*1.2)*0.01; }
+
+  // flame flicker (ambient)
+  [deepamMain, ...deepamsAmbient].forEach((d,i)=>{
+    if(d.flame){ d.flame.scale.y = 1+Math.sin(t*8+i)*0.15; }
+  });
+
+  // petals fall
+  const pArr = petalGeo.attributes.position.array;
+  for(let i=0;i<PETAL_COUNT;i++){
+    pArr[i*3+1] -= petalSpeed[i];
+    pArr[i*3] += Math.sin(t+i)*0.003;
+    if(pArr[i*3+1] < 0){ pArr[i*3+1] = 28+Math.random()*4; }
+  }
+  petalGeo.attributes.position.needsUpdate = true;
+
+  // smoke rise
+  const sArr = smokeGeo.attributes.position.array;
+  for(let i=0;i<SMOKE_COUNT;i++){
+    sArr[i*3+1] += smokeSpeed[i];
+    sArr[i*3] += Math.sin(t*0.5+i)*0.002;
+    if(sArr[i*3+1] > 3.5){
+      const s = smokeSources[i%smokeSources.length];
+      sArr[i*3]=s[0]+(Math.random()-0.5)*0.6;
+      sArr[i*3+1]=0;
+      sArr[i*3+2]=s[1]+(Math.random()-0.5)*0.6;
+    }
+  }
+  smokeGeo.attributes.position.needsUpdate = true;
+
+  // light shaft subtle drift
+  shafts.children.forEach((s,i)=>{ s.material.opacity = 0.04+Math.sin(t*0.6+i)*0.02; });
+
+  updateHotspots();
+  renderer.render(scene, camera);
+
+  if(firstFrame){
+    firstFrame=false;
+    setTimeout(()=>document.getElementById('loader').classList.add('hide'), 500);
+  }
+}
+animate();
+</script>
+</body>
+</html>
