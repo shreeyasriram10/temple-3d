@@ -17,4 +17,4 @@ Open `temple-3d.html` in a modern browser (needs internet access for the Three.j
 - Mobile performance tuning and a reduced-motion mode
 - Keyboard access to hotspots
 
-Built by [Shreeya S](https://github.com/shreeyasriram10). License: not yet specified.
+Built by [Shreeya S](https://github.com/shreeyasriram10). License: [MIT](LICENSE).
